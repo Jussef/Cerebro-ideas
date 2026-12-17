@@ -4,7 +4,21 @@ App local para descargar tus ideas de apps y darle **foco** a máximo **2 proyec
 
 ## Cómo usarla
 
-Abre `index.html` en el navegador (doble clic). No necesita instalar nada ni servidor.
+Es HTML, CSS y JavaScript puro: no hay dependencias, `package.json` ni build.
+
+**Opción 1 — doble clic:** abre `index.html` en el navegador.
+
+**Opción 2 — servidor local** (con Python), desde la carpeta del proyecto:
+
+```powershell
+python -m http.server 8000
+```
+
+Abre http://localhost:8000 y detén el servidor con `Ctrl + C`.
+En Windows, si `python` no funciona, usa `py -m http.server 8000`.
+
+> Los datos se guardan por separado según cómo la abras: lo que guardes con doble clic
+> (`file://`) no aparece en `localhost:8000` y viceversa. Usa Exportar/Importar para moverlos.
 
 ## Qué hace
 
