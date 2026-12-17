@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cerebro · Foco de proyectos</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a href="#/" class="brand"><span>🧠</span> Cerebro</a>
+    <nav class="nav">
+      <a href="#/" data-nav="home">Inicio</a>
+      <a href="#/proyectos" data-nav="projects">Proyectos</a>
+    </nav>
+    <div class="topbar-right">
+      <span class="focus-pill" id="focus-pill" title="Proyectos activos"></span>
+      <button class="icon-btn" data-action="export" title="Exportar respaldo (JSON)">⤓</button>
+      <button class="icon-btn" data-action="import" title="Importar respaldo (JSON)">⤒</button>
+      <input type="file" id="import-file" accept="application/json,.json" hidden>
+    </div>
+  </header>
+
+  <main id="app" class="container"></main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
