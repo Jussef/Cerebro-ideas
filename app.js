@@ -83,6 +83,7 @@
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); }
     catch (e) { toast('⚠️ No se pudo guardar: ' + e.message); }
+    scheduleSync();
   }
   const touch = (p) => { p.updatedAt = now(); };
 
@@ -757,6 +758,217 @@
     reader.readAsText(file);
   }
 
+  // ---------- Conexión Depredador (Mis Proyectos API) ----------
+  // Depredador es la fuente de verdad de los proyectos. Lo que la API no
+  // conoce (emoji, color, ideas, links extra, docs extra, inbox) se guarda
+  // local en este navegador y se mezcla por id al sincronizar.
+  // El token nunca va en el código: se pega una vez con el botón ⚙.
+  const API_KEY = 'cerebro.api.v1';
+  const EXTRAS_KEY = 'cerebro.extras.v1';
+  const SYNCED_KEY = 'cerebro.synced.v1';
+  const apiCfg = () => { try { return JSON.parse(localStorage.getItem(API_KEY)) || {}; } catch (e) { return {}; } };
+  const apiOn = () => { const c = apiCfg(); return !!(c.base && c.token); };
+  let syncing = false, syncTimer = null, suppressSync = false;
+
+  const loadJSON = (k, fb) => { try { return JSON.parse(localStorage.getItem(k)) || fb; } catch (e) { return fb; } };
+  const extrasAll = () => loadJSON(EXTRAS_KEY, {});
+  const syncedAll = () => loadJSON(SYNCED_KEY, {});
+
+  function apiFetch(path, opts = {}) {
+    const c = apiCfg();
+    return fetch(c.base.replace(/\/$/, '') + path, {
+      ...opts,
+      headers: { 'Authorization': 'Bearer ' + c.token, 'Content-Type': 'application/json', ...(opts.headers || {}) },
+    }).then(async (r) => {
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error('API ' + r.status + (data.error ? ' ' + data.error : ''));
+      return data;
+    });
+  }
+
+  // Cerebro -> API
+  function toApi(p, i) {
+    const ex = extrasAll()[p.id] || {};
+    return {
+      name: p.name,
+      status: p.status === 'activo' || p.status === 'pausa' ? 'en_curso' : p.status,
+      focus: p.status === 'activo',
+      description: p.description || '',
+      documentation: (p.docs[0] && p.docs[0].content) || '',
+      notes: ex.notes || '',
+      next_step: ex.next_step || '',
+      link: (p.links[0] && p.links[0].url) || '',
+      sort_order: i,
+      checklist: p.tasks.map((t) => ({ id: t.id, text: t.text, done: !!t.done, createdAt: t.createdAt })),
+    };
+  }
+
+  // API -> Cerebro (mezcla extras locales por id)
+  function toCerebro(a, i) {
+    const ex = extrasAll()[a.id] || {};
+    const local = state.projects.find((p) => p.id === a.id);
+    const docs = [];
+    if (a.documentation) docs.push({ id: (local && local.docs[0] && local.docs[0].id) || uid(), title: 'Documentación', content: a.documentation, updatedAt: a.updated_at * 1000 });
+    (ex.docsExtra || []).forEach((d) => docs.push(d));
+    const links = (ex.links || []).slice();
+    if (a.link && !links.some((l) => l.url === a.link)) links.unshift({ id: uid(), title: 'Enlace', url: a.link });
+    return {
+      id: a.id,
+      name: a.name,
+      emoji: ex.emoji || (local && local.emoji) || '📦',
+      color: ex.color || (local && local.color) || COLORS[i % COLORS.length],
+      description: a.description || '',
+      status: a.status === 'en_curso' ? (a.focus ? 'activo' : 'pausa') : a.status,
+      createdAt: a.created_at * 1000,
+      updatedAt: a.updated_at * 1000,
+      tasks: (a.checklist || []).map((t) => ({
+        id: t.id || uid(),
+        text: t.text || t.label || t.title || '',
+        done: !!(t.done ?? t.checked ?? t.completed),
+        createdAt: t.createdAt || a.created_at * 1000,
+      })),
+      docs,
+      ideas: ex.ideas || [],
+      links,
+    };
+  }
+
+  function saveExtras() {
+    const all = {};
+    state.projects.forEach((p) => {
+      const prev = extrasAll()[p.id] || {};
+      all[p.id] = {
+        emoji: p.emoji, color: p.color, ideas: p.ideas, links: p.links,
+        docsExtra: p.docs.slice(1), notes: prev.notes || '', next_step: prev.next_step || '',
+      };
+    });
+    try { localStorage.setItem(EXTRAS_KEY, JSON.stringify(all)); } catch (e) { /* sin espacio */ }
+  }
+
+  function setSyncPill(txt, title) {
+    const el = document.getElementById('sync-pill');
+    if (el) { el.textContent = txt; el.title = title || ''; }
+  }
+
+  async function apiPull() {
+    const data = await apiFetch('/api/projects');
+    const remote = data.projects || [];
+    // Primera conexión: adoptar el id de Depredador en proyectos locales
+    // con el mismo nombre, para no duplicarlos al subir.
+    if (!Object.keys(syncedAll()).length) {
+      remote.forEach((a) => {
+        const local = state.projects.find((p) => p.id !== a.id && p.name.trim().toLowerCase() === a.name.trim().toLowerCase());
+        if (local) {
+          const all = extrasAll();
+          all[a.id] = { emoji: local.emoji, color: local.color, ideas: local.ideas, links: local.links, docsExtra: local.docs.slice(1) };
+          localStorage.setItem(EXTRAS_KEY, JSON.stringify(all));
+        }
+      });
+    }
+    // Guardar notes/next_step que vienen de Depredador en extras
+    const all = extrasAll();
+    remote.forEach((a) => { all[a.id] = { ...(all[a.id] || {}), notes: a.notes || '', next_step: a.next_step || '' }; });
+    localStorage.setItem(EXTRAS_KEY, JSON.stringify(all));
+
+    const inbox = state.inbox;
+    state = normalize({ version: 1, inbox, projects: remote.map(toCerebro) });
+    const synced = {};
+    state.projects.forEach((p, i) => { synced[p.id] = JSON.stringify(toApi(p, i)); });
+    localStorage.setItem(SYNCED_KEY, JSON.stringify(synced));
+    suppressSync = true; save(); suppressSync = false;
+    saveExtras();
+    render();
+  }
+
+  async function apiPush() {
+    if (!apiOn() || syncing) return;
+    syncing = true; setSyncPill('⟳', 'Sincronizando con Depredador…');
+    try {
+      saveExtras();
+      const synced = syncedAll();
+      const currentIds = new Set(state.projects.map((p) => p.id));
+      // Borrados
+      for (const id of Object.keys(synced)) {
+        if (!currentIds.has(id)) { await apiFetch('/api/projects/' + id, { method: 'DELETE' }); delete synced[id]; }
+      }
+      // Nuevos y editados
+      for (let i = 0; i < state.projects.length; i++) {
+        const p = state.projects[i];
+        const payload = toApi(p, i);
+        const hash = JSON.stringify(payload);
+        if (!(p.id in synced)) {
+          const created = await apiFetch('/api/projects', { method: 'POST', body: JSON.stringify(payload) });
+          const oldId = p.id;
+          p.id = created.project.id;
+          const all = extrasAll(); all[p.id] = all[oldId]; delete all[oldId];
+          localStorage.setItem(EXTRAS_KEY, JSON.stringify(all));
+          if (location.hash.includes(oldId)) location.hash = location.hash.replace(oldId, p.id);
+          synced[p.id] = JSON.stringify(toApi(p, i));
+        } else if (synced[p.id] !== hash) {
+          await apiFetch('/api/projects/' + p.id, { method: 'PATCH', body: JSON.stringify(payload) });
+          synced[p.id] = hash;
+        }
+      }
+      localStorage.setItem(SYNCED_KEY, JSON.stringify(synced));
+      suppressSync = true; save(); suppressSync = false;
+      setSyncPill('✓', 'Sincronizado con Depredador');
+    } catch (e) {
+      console.error(e);
+      setSyncPill('⚠️', 'No se pudo sincronizar: ' + e.message);
+      toast('⚠️ Depredador: ' + e.message);
+    } finally { syncing = false; }
+  }
+
+  function scheduleSync() {
+    if (!apiOn() || suppressSync) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(apiPush, 800);
+  }
+
+  async function apiConnect() {
+    const c = apiCfg();
+    const base = prompt('URL de la API en Depredador:', c.base || 'https://proyectos.depredador.app');
+    if (base === null) return;
+    const token = prompt('Token de escritura (se guarda solo en este navegador, nunca en el repo).\nDéjalo vacío para desconectar:', c.token || '');
+    if (token === null) return;
+    if (!token.trim()) {
+      localStorage.removeItem(API_KEY);
+      setSyncPill('○', 'Sin conexión a Depredador');
+      toast('Desconectado de Depredador, sigues en modo local');
+      return;
+    }
+    localStorage.setItem(API_KEY, JSON.stringify({ base: base.trim(), token: token.trim() }));
+    setSyncPill('⟳', 'Conectando…');
+    try {
+      await apiPull();
+      await apiPush();
+      toast('✓ Conectado a Depredador: ' + state.projects.length + ' proyectos');
+    } catch (e) {
+      setSyncPill('⚠️', 'Error: ' + e.message);
+      toast('⚠️ No se pudo conectar: ' + e.message);
+    }
+  }
+
+  function apiBoot() {
+    const right = document.querySelector('.topbar-right');
+    if (right && !document.getElementById('sync-btn')) {
+      const pill = document.createElement('span');
+      pill.id = 'sync-pill'; pill.className = 'focus-pill';
+      pill.textContent = apiOn() ? '⟳' : '○';
+      pill.title = apiOn() ? 'Conectado a Depredador' : 'Sin conexión a Depredador';
+      const btn = document.createElement('button');
+      btn.id = 'sync-btn'; btn.className = 'icon-btn';
+      btn.title = 'Conexión a Depredador (API de proyectos)';
+      btn.textContent = '⚙';
+      btn.addEventListener('click', apiConnect);
+      right.prepend(pill, btn);
+    }
+    if (apiOn()) {
+      apiPull()
+        .then(() => { setSyncPill('✓', 'Sincronizado con Depredador'); return apiPush(); })
+        .catch((e) => { setSyncPill('⚠️', 'Sin conexión: ' + e.message); toast('⚠️ Depredador no respondió, modo local'); });
+    }
+  }
   // ---------- Boot ----------
   window.addEventListener('hashchange', () => { ui.editingTask = null; ui.modal = null; render(); window.scrollTo(0, 0); });
   window.addEventListener('storage', (e) => {
@@ -764,5 +976,5 @@
     if (document.activeElement?.matches('textarea, input[data-field], input[data-doc-field]')) return;
     state = load(); render();
   });
-  render();
+  render(); apiBoot();
 })();
