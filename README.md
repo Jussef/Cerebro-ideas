@@ -1,4 +1,4 @@
-# 🧠 Cerebro
+# Cerebro
 
 App local para descargar tus ideas de apps y darle **foco** a máximo **2 proyectos activos**.
 
@@ -25,7 +25,7 @@ En Windows, si `python` no funciona, usa `py -m http.server 8000`.
 - **Inicio = foco**: solo se muestran tus 2 proyectos activos, con progreso y siguientes tareas.
   Si intentas activar un tercero, la app te pide cuál de los dos pasar a pausa.
 - **Descarga tu cerebro**: un inbox para soltar ideas rápido (atajo `/`). Después las mueves a un
-  proyecto o las conviertes en un proyecto nuevo con 🚀.
+  proyecto o las conviertes en un proyecto nuevo con el botón del cohete.
 - **Cada proyecto** tiene: Checklist, Docs (Markdown con vista previa), Ideas sueltas y Links.
 - Estados: Activo · En pausa · Idea · Terminado.
 - Pega una lista de varias líneas en cualquier campo de "agregar" para crear varios elementos de golpe.
@@ -33,4 +33,4 @@ En Windows, si `python` no funciona, usa `py -m http.server 8000`.
 ## Tus datos
 
 Se guardan en el `localStorage` del navegador (en esta compu, en ese navegador).
-Usa **⤓ Exportar** en la barra superior para respaldar en un `.json`, e **⤒ Importar** para restaurar.
+Usa **Exportar** en la barra superior para respaldar en un `.json`, e **Importar** para restaurar.

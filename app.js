@@ -43,7 +43,7 @@
     d.projects.forEach((p, i) => {
       p.id = p.id || uid();
       p.name = p.name || 'Sin nombre';
-      p.emoji = p.emoji || '📦';
+      p.emoji = p.emoji || 'package';
       p.color = p.color || COLORS[i % COLORS.length];
       p.description = p.description || '';
       p.status = STATUS[p.status] ? p.status : 'idea';
@@ -62,7 +62,7 @@
     return normalize({
       inbox: [],
       projects: [{
-        id: uid(), name: 'ELFO text editor', emoji: '🧝', color: '#5ee0b0', status: 'activo',
+        id: uid(), name: 'ELFO text editor', emoji: 'magic-wand', color: '#5ee0b0', status: 'activo',
         description: 'Editor web de archivos para servidores: como nano o vim, pero desde el navegador.',
         createdAt: t, updatedAt: t,
         tasks: [
@@ -82,7 +82,7 @@
 
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); }
-    catch (e) { toast('⚠️ No se pudo guardar: ' + e.message); }
+    catch (e) { toast('No se pudo guardar: ' + e.message); }
     scheduleSync();
   }
   const touch = (p) => { p.updatedAt = now(); };
@@ -108,7 +108,7 @@
   function toast(msg) {
     const el = document.getElementById('toast');
     el.textContent = msg; el.classList.add('show');
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 1800 + msg.length * 30);
   }
 
   // ---------- Markdown (mini) ----------
@@ -172,7 +172,7 @@
       while (i < L.length && L[i].trim() && !(buf.length && isBlockStart(L[i]))) buf.push(L[i++]);
       out += `<p>${buf.map(inlineMd).join('<br>')}</p>`;
     }
-    return out || '<p class="muted">Nada que mostrar todavía.</p>';
+    return out || '<p>Nada que mostrar todavía.</p>';
   }
 
   // ---------- Router ----------
@@ -183,16 +183,49 @@
     return { view: 'home' };
   }
 
+  // ---------- Iconos ----------
+  // El icono del proyecto se guarda en p.emoji (nombre histórico del campo) como
+  // nombre de ICONS. Los emojis guardados antes se traducen solo al mostrarlos.
+  const PROJECT_ICONS = [
+    ['package', 'Paquete'], ['lightbulb', 'Idea'], ['brain', 'Cerebro'], ['rocket', 'Cohete'], ['star', 'Estrella'], ['lightning', 'Rayo'],
+    ['code', 'Código'], ['terminal-window', 'Terminal'], ['browser', 'Navegador'], ['device-mobile', 'Móvil'], ['database', 'Base de datos'], ['robot', 'Robot'],
+    ['globe', 'Web'], ['lock-key', 'Seguridad'], ['wrench', 'Herramienta'], ['magic-wand', 'Varita'], ['game-controller', 'Juego'], ['paint-brush', 'Diseño'],
+    ['camera', 'Cámara'], ['film-slate', 'Video'], ['music-notes', 'Música'], ['book-open', 'Libro'], ['graduation-cap', 'Estudio'], ['chat-circle-dots', 'Chat'],
+    ['envelope', 'Correo'], ['calendar-blank', 'Calendario'], ['users-three', 'Equipo'], ['chart-line-up', 'Métricas'], ['credit-card', 'Pagos'], ['shopping-cart', 'Tienda'],
+    ['heartbeat', 'Salud'], ['barbell', 'Ejercicio'], ['leaf', 'Naturaleza'], ['cooking-pot', 'Cocina'], ['house', 'Casa'], ['map-pin', 'Lugar'],
+    ['car', 'Auto'], ['airplane', 'Viaje'], ['paw-print', 'Mascota'], ['planet', 'Planeta'],
+  ];
+  const EMOJI_ICON = {
+    '📦': 'package', '💡': 'lightbulb', '🧠': 'brain', '🚀': 'rocket', '⭐': 'star', '🌟': 'star', '⚡': 'lightning', '🔥': 'lightning',
+    '💻': 'code', '🖥': 'terminal-window', '📱': 'device-mobile', '🗄': 'database', '💾': 'database', '🤖': 'robot', '🌐': 'globe', '🌎': 'globe', '🌍': 'globe',
+    '🔐': 'lock-key', '🔒': 'lock-key', '🔑': 'lock-key', '🔧': 'wrench', '🛠': 'wrench', '🧝': 'magic-wand', '🧙': 'magic-wand', '🪄': 'magic-wand', '✨': 'magic-wand',
+    '🎮': 'game-controller', '🕹': 'game-controller', '🎨': 'paint-brush', '📷': 'camera', '📸': 'camera', '🎬': 'film-slate', '🎥': 'film-slate', '📹': 'film-slate',
+    '🎵': 'music-notes', '🎧': 'music-notes', '🎶': 'music-notes', '📚': 'book-open', '📖': 'book-open', '📝': 'book-open', '🎓': 'graduation-cap', '💬': 'chat-circle-dots',
+    '📧': 'envelope', '✉': 'envelope', '📅': 'calendar-blank', '🗓': 'calendar-blank', '👥': 'users-three', '📈': 'chart-line-up', '📊': 'chart-line-up',
+    '💳': 'credit-card', '💰': 'credit-card', '💸': 'credit-card', '🛒': 'shopping-cart', '🛍': 'shopping-cart', '❤': 'heartbeat', '🩺': 'heartbeat', '💪': 'barbell', '🏋': 'barbell',
+    '🌿': 'leaf', '🌱': 'leaf', '🍳': 'cooking-pot', '🍔': 'cooking-pot', '🍽': 'cooking-pot', '🏠': 'house', '🏡': 'house', '📍': 'map-pin', '🗺': 'map-pin',
+    '🚗': 'car', '✈': 'airplane', '🐶': 'paw-print', '🐱': 'paw-print', '🐾': 'paw-print', '🪐': 'planet',
+  };
+  const svg = (name) => `<svg viewBox="0 0 256 256" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
+  const uiIcon = (name) => svg('ui-' + name);
+  const iconName = (p) => PROJECT_ICONS.some(([n]) => n === p.emoji) ? p.emoji : EMOJI_ICON[String(p.emoji).replace(/\uFE0F/g, '')];
+  // Un emoji sin equivalente se respeta hasta que se elija un icono.
+  const pIcon = (p) => { const n = iconName(p); return n ? svg(n) : `<span class="glyph">${esc(p.emoji)}</span>`; };
+  // Nombre compartido entre vistas para que la tarjeta se transforme en la cabecera del proyecto
+  const morph = (p) => `--c:${p.color};view-transition-name:p-${String(p.id).replace(/[^\w-]/g, '_')}`;
+  const nTasks = (pr) => pr.t ? `${pr.d} de ${pr.t} tarea${pr.t === 1 ? '' : 's'}` : 'Sin tareas';
+  const bar = (pr) => `<div class="progress" role="progressbar" aria-label="Avance" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pr.pct}"><div style="width:${pr.pct}%"></div></div>`;
+
   // ---------- Views ----------
   function viewHome() {
     const act = activeProjects();
     const bench = state.projects.filter((p) => p.status === 'pausa' || p.status === 'idea').sort((a, b) => b.updatedAt - a.updatedAt);
     const slots = [0, 1].map((i) => (act[i] ? focusCard(act[i]) : emptySlot(bench))).join('');
+    const today = todayStr();
     return `
       <section class="hero">
-        <p class="eyebrow">${esc(todayStr())}</p>
         <h1>Tu foco</h1>
-        <p class="muted">Máximo ${MAX_ACTIVE} proyectos activos. Todo lo demás espera en la banca.</p>
+        <p>${esc(today[0].toUpperCase() + today.slice(1))}. Máximo ${MAX_ACTIVE} proyectos activos, lo demás espera en la banca.</p>
       </section>
       <div class="focus-grid">${slots}</div>
       ${capture()}
@@ -203,25 +236,25 @@
     const pr = progress(p);
     const pending = p.tasks.filter((t) => !t.done).slice(0, 5);
     return `
-      <article class="focus-card" style="--c:${p.color}">
-        <header class="fc-head">
-          <span class="emoji">${esc(p.emoji)}</span>
-          <div>
-            <h2><a href="#/p/${p.id}">${esc(p.name)}</a></h2>
-            <p class="muted small">${esc(p.description || 'Sin descripción')}</p>
-          </div>
+      <article class="tile focus-card" style="${morph(p)}">
+        <span class="art">${pIcon(p)}</span>
+        <header>
+          <h2><a href="#/p/${p.id}">${esc(p.name)}</a></h2>
+          <p class="desc">${esc(p.description || 'Sin descripción')}</p>
         </header>
-        <div class="progress"><div style="width:${pr.pct}%"></div></div>
-        <p class="small muted">${pr.d}/${pr.t} tareas · ${pr.pct}%</p>
-        <h4 class="label">Siguiente</h4>
-        <ul class="tasks compact">${pending.map((t) => taskRow(p, t, true)).join('') || '<li class="empty small muted">Sin tareas pendientes 🎉</li>'}</ul>
-        <form data-form="add-task" data-pid="${p.id}" class="inline-add">
-          <input name="text" data-fk="ft-${p.id}" placeholder="+ Agregar tarea" autocomplete="off">
-        </form>
+        <div class="stat"><strong>${pr.pct}%</strong><span>${nTasks(pr)}</span></div>
+        ${bar(pr)}
+        <div class="panel">
+          <h3>Siguiente</h3>
+          <ul class="tasks compact">${pending.map((t) => taskRow(p, t, true)).join('') || '<li class="empty">Sin tareas pendientes.</li>'}</ul>
+          <form data-form="add-task" data-pid="${p.id}">
+            <input name="text" data-fk="ft-${p.id}" placeholder="Agregar tarea" aria-label="Agregar tarea a ${esc(p.name)}" autocomplete="off">
+          </form>
+        </div>
         <footer class="fc-foot">
-          <a class="btn" href="#/p/${p.id}">Abrir proyecto →</a>
-          <button class="btn ghost" data-action="set-status" data-pid="${p.id}" data-status="pausa">Pausar</button>
-          <button class="btn ghost" data-action="set-status" data-pid="${p.id}" data-status="terminado">Terminar</button>
+          <a class="btn" href="#/p/${p.id}">Abrir proyecto ${uiIcon('arrow-right')}</a>
+          <button class="btn soft" data-action="set-status" data-pid="${p.id}" data-status="pausa">Pausar</button>
+          <button class="btn soft" data-action="set-status" data-pid="${p.id}" data-status="terminado">Terminar</button>
         </footer>
       </article>`;
   }
@@ -229,37 +262,40 @@
   function emptySlot(bench) {
     return `
       <article class="focus-card empty-slot">
-        <div class="slot-icon">＋</div>
-        <h2>Slot libre</h2>
-        <p class="muted small">¿Qué merece tu foco ahora?</p>
+        <span class="art">${uiIcon('plus')}</span>
+        <h2>Espacio libre</h2>
+        <p>¿Qué merece tu foco ahora?</p>
         ${bench.length ? `<div class="slot-pick">${bench.slice(0, 6).map((p) =>
-          `<button class="chip" style="--c:${p.color}" data-action="set-status" data-pid="${p.id}" data-status="activo">${esc(p.emoji)} ${esc(p.name)}</button>`).join('')}</div>` : ''}
-        <button class="btn ghost" data-action="new-project" data-status="activo">+ Nuevo proyecto</button>
+          `<button class="chip" style="--c:${p.color}" data-action="set-status" data-pid="${p.id}" data-status="activo">${pIcon(p)}<span>${esc(p.name)}</span></button>`).join('')}</div>` : ''}
+        <button class="btn light" data-action="new-project" data-status="activo">${uiIcon('plus')} Nuevo proyecto</button>
       </article>`;
   }
 
   function capture() {
     const targets = state.projects.filter((p) => p.status !== 'terminado');
     return `
-      <section class="card capture">
-        <div class="section-head"><h3>🧠 Descarga tu cerebro</h3><span class="small muted">Atajo: <kbd>/</kbd></span></div>
-        <form data-form="inbox">
-          <input name="text" data-fk="inbox" placeholder="Escribe una idea y Enter… (pega varias líneas para varias ideas)" autocomplete="off">
+      <section class="tile capture">
+        <span class="art">${svg('brain')}</span>
+        <h2>Descarga tu cerebro</h2>
+        <p class="desc">Suelta aquí cualquier idea. Luego la mueves a un proyecto o la conviertes en uno nuevo.</p>
+        <form data-form="inbox" class="field-big">
+          <input name="text" data-fk="inbox" placeholder="Escribe una idea y pulsa Enter" aria-label="Nueva idea" autocomplete="off">
+          <kbd aria-hidden="true">/</kbd>
         </form>
-        ${state.inbox.length ? `<ul class="inbox">${state.inbox.map((i) => `
+        <p class="tip">Pega varias líneas para crear varias ideas de golpe.</p>
+        ${state.inbox.length ? `<ul class="rows panel">${state.inbox.map((i) => `
           <li>
             <span class="grow">${inlineMd(i.text)}</span>
-            <span class="small muted nowrap">${ago(i.createdAt)}</span>
+            <span class="when">${ago(i.createdAt)}</span>
             <div class="row-actions">
-              <select data-change="inbox-move" data-iid="${i.id}" title="Mover a un proyecto">
+              <select data-change="inbox-move" data-iid="${i.id}" aria-label="Mover a un proyecto">
                 <option value="">Mover a…</option>
-                ${targets.map((p) => `<option value="${p.id}">${esc(p.emoji)} ${esc(p.name)}</option>`).join('')}
+                ${targets.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}
               </select>
-              <button class="icon-btn" title="Convertir en proyecto nuevo" data-action="inbox-to-project" data-iid="${i.id}">🚀</button>
-              <button class="icon-btn" title="Borrar" data-action="inbox-del" data-iid="${i.id}">✕</button>
+              <button class="icon-btn" title="Convertir en proyecto nuevo" aria-label="Convertir en proyecto nuevo" data-action="inbox-to-project" data-iid="${i.id}">${uiIcon('rocket-launch')}</button>
+              <button class="icon-btn" title="Borrar" aria-label="Borrar idea" data-action="inbox-del" data-iid="${i.id}">${uiIcon('x')}</button>
             </div>
-          </li>`).join('')}</ul>`
-          : '<p class="muted small">Inbox vacío. Suelta aquí cualquier idea; luego la mueves a un proyecto o la conviertes en uno nuevo.</p>'}
+          </li>`).join('')}</ul>` : ''}
       </section>`;
   }
 
@@ -267,7 +303,7 @@
     if (!bench.length) return '';
     return `
       <section>
-        <div class="section-head"><h3>En la banca <span class="count">${bench.length}</span></h3><a href="#/proyectos" class="small">Ver todos →</a></div>
+        <div class="section-head"><h2>En la banca <span class="count">${bench.length}</span></h2><a href="#/proyectos" class="more">Ver todos ${uiIcon('arrow-right')}</a></div>
         <div class="bench">${bench.map(miniCard).join('')}</div>
       </section>`;
   }
@@ -275,12 +311,11 @@
   function miniCard(p) {
     const pr = progress(p);
     return `
-      <a class="mini-card s-${p.status}" href="#/p/${p.id}" style="--c:${p.color}">
-        <span class="emoji">${esc(p.emoji)}</span>
-        <span class="mini-body">
-          <strong>${esc(p.name)}</strong>
-          <span class="small muted">${STATUS[p.status].label} · ${pr.d}/${pr.t} tareas · ${ago(p.updatedAt)}</span>
-        </span>
+      <a class="tile mini-card s-${p.status}" href="#/p/${p.id}" style="${morph(p)}">
+        <span class="art">${pIcon(p)}</span>
+        <h3>${esc(p.name)}</h3>
+        <p>${STATUS[p.status].label}, ${ago(p.updatedAt)}</p>
+        <p class="mini-tasks">${nTasks(pr)}</p>
       </a>`;
   }
 
@@ -288,17 +323,18 @@
     return `
       <section class="hero">
         <h1>Proyectos</h1>
-        <form data-form="new-project" class="inline-add big">
-          <input name="name" data-fk="newp" placeholder="Nombre del nuevo proyecto (entra como Idea)" autocomplete="off">
+        <form data-form="new-project" class="field-big">
+          <input name="name" data-fk="newp" placeholder="Nombre del nuevo proyecto" aria-label="Nombre del nuevo proyecto" autocomplete="off">
           <button class="btn">Crear</button>
         </form>
+        <p class="tip">Los proyectos nuevos entran como Idea.</p>
       </section>
       ${Object.keys(STATUS).map((s) => {
         const list = state.projects.filter((p) => p.status === s).sort((a, b) => b.updatedAt - a.updatedAt);
         return `
           <section>
-            <div class="section-head"><h3>${STATUS[s].label} <span class="count">${list.length}${s === 'activo' ? ' / ' + MAX_ACTIVE : ''}</span></h3></div>
-            ${list.length ? `<div class="bench">${list.map(miniCard).join('')}</div>` : '<p class="muted small">—</p>'}
+            <div class="section-head"><h2>${STATUS[s].label} <span class="count">${list.length}${s === 'activo' ? ' de ' + MAX_ACTIVE : ''}</span></h2></div>
+            ${list.length ? `<div class="bench">${list.map(miniCard).join('')}</div>` : '<p class="empty">Ningún proyecto aquí.</p>'}
           </section>`;
       }).join('')}`;
   }
@@ -316,27 +352,25 @@
     const body = { checklist: tabChecklist, docs: tabDocs, ideas: tabIdeas, links: tabLinks }[tab](p, r);
     return `
       <div class="project" style="--c:${p.color}">
-        <a href="#/" class="small muted back">← Inicio</a>
-        <header class="p-head">
-          <input class="emoji-input" data-field="emoji" data-pid="${p.id}" value="${esc(p.emoji)}" maxlength="8" aria-label="Emoji del proyecto">
-          <div class="p-titles">
-            <input class="title-input" data-field="name" data-pid="${p.id}" value="${esc(p.name)}" aria-label="Nombre del proyecto">
-            <textarea class="desc-input" data-field="description" data-pid="${p.id}" rows="2" placeholder="¿De qué trata este proyecto?">${esc(p.description)}</textarea>
+        <a href="#/" class="more back">${uiIcon('arrow-left')} Inicio</a>
+        <header class="tile p-head" style="${morph(p)}">
+          <button class="art art-btn" data-action="pick-icon" data-pid="${p.id}" aria-label="Cambiar icono del proyecto" title="Cambiar icono">${pIcon(p)}<span class="art-edit">${uiIcon('pencil-simple')}</span></button>
+          <input class="title-input" data-field="name" data-pid="${p.id}" value="${esc(p.name)}" aria-label="Nombre del proyecto">
+          <textarea class="desc-input" data-field="description" data-pid="${p.id}" rows="2" aria-label="Descripción" placeholder="¿De qué trata este proyecto?">${esc(p.description)}</textarea>
+          <div class="stat"><strong>${pr.pct}%</strong><span>${nTasks(pr)}<br>Actualizado ${ago(p.updatedAt)}</span></div>
+          ${bar(pr)}
+          <div class="p-meta">
+            <div class="seg" role="group" aria-label="Estado">${Object.entries(STATUS).map(([k, v]) =>
+              `<button class="${p.status === k ? 'on' : ''}" aria-pressed="${p.status === k}" data-action="set-status" data-pid="${p.id}" data-status="${k}">${v.label}</button>`).join('')}</div>
+            <div class="colors" role="group" aria-label="Color">${COLORS.map((c, i) =>
+              `<button class="swatch ${p.color === c ? 'on' : ''}" style="--s:${c}" aria-pressed="${p.color === c}" data-action="set-color" data-pid="${p.id}" data-color="${c}" aria-label="Color ${i + 1}"></button>`).join('')}</div>
           </div>
         </header>
-        <div class="p-meta">
-          <div class="seg status-seg">${Object.entries(STATUS).map(([k, v]) =>
-            `<button class="${p.status === k ? 'on' : ''} s-${k}" data-action="set-status" data-pid="${p.id}" data-status="${k}">${v.label}</button>`).join('')}</div>
-          <div class="colors">${COLORS.map((c) =>
-            `<button class="swatch ${p.color === c ? 'on' : ''}" style="background:${c}" data-action="set-color" data-pid="${p.id}" data-color="${c}" aria-label="Color ${c}"></button>`).join('')}</div>
-        </div>
-        <div class="progress big"><div style="width:${pr.pct}%"></div></div>
-        <p class="small muted">${pr.d}/${pr.t} tareas completadas · actualizado ${ago(p.updatedAt)}</p>
-        <nav class="tabs">${TABS.map(([k, l, c]) =>
-          `<a href="#/p/${p.id}/${k}" class="${k === tab ? 'on' : ''}">${l}<span class="count">${c(p)}</span></a>`).join('')}</nav>
+        <nav class="tabs" aria-label="Contenido del proyecto">${TABS.map(([k, l, c]) =>
+          `<a href="#/p/${p.id}/${k}" class="${k === tab ? 'on' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${l}<span class="count">${c(p)}</span></a>`).join('')}</nav>
         <div class="tab-body">${body}</div>
         <footer class="danger-zone">
-          <button class="btn danger" data-action="del-project" data-pid="${p.id}">Eliminar proyecto</button>
+          <button class="btn danger" data-action="del-project" data-pid="${p.id}">${uiIcon('trash')} Eliminar proyecto</button>
         </footer>
       </div>`;
   }
@@ -344,17 +378,17 @@
   function taskRow(p, t, compact) {
     const ids = `data-pid="${p.id}" data-tid="${t.id}"`;
     if (!compact && ui.editingTask === t.id) {
-      return `<li class="task editing"><form data-form="edit-task" ${ids}><input name="text" data-fk="edit-${t.id}" value="${esc(t.text)}" autocomplete="off"></form></li>`;
+      return `<li class="task editing"><form data-form="edit-task" ${ids}><input name="text" data-fk="edit-${t.id}" value="${esc(t.text)}" aria-label="Editar tarea" autocomplete="off"></form></li>`;
     }
     return `
       <li class="task ${t.done ? 'done' : ''}">
-        <label class="check"><input type="checkbox" ${t.done ? 'checked' : ''} data-action="toggle-task" ${ids}><span></span></label>
+        <label class="check"><input type="checkbox" ${t.done ? 'checked' : ''} data-action="toggle-task" ${ids} aria-label="${esc(t.text)}"><span>${uiIcon('check')}</span></label>
         <span class="task-text" ${compact ? '' : `data-action="edit-task" data-tid="${t.id}" title="Clic para editar"`}>${inlineMd(t.text)}</span>
         ${compact ? '' : `
         <div class="row-actions">
-          <button class="icon-btn" title="Subir" data-action="move-task" data-dir="-1" ${ids}>↑</button>
-          <button class="icon-btn" title="Bajar" data-action="move-task" data-dir="1" ${ids}>↓</button>
-          <button class="icon-btn" title="Borrar" data-action="del-task" ${ids}>✕</button>
+          <button class="icon-btn" title="Subir" aria-label="Subir tarea" data-action="move-task" data-dir="-1" ${ids}>${uiIcon('arrow-up')}</button>
+          <button class="icon-btn" title="Bajar" aria-label="Bajar tarea" data-action="move-task" data-dir="1" ${ids}>${uiIcon('arrow-down')}</button>
+          <button class="icon-btn" title="Borrar" aria-label="Borrar tarea" data-action="del-task" ${ids}>${uiIcon('x')}</button>
         </div>`}
       </li>`;
   }
@@ -362,16 +396,16 @@
   function tabChecklist(p) {
     const pend = p.tasks.filter((t) => !t.done), done = p.tasks.filter((t) => t.done);
     return `
-      <form data-form="add-task" data-pid="${p.id}" class="inline-add">
-        <input name="text" data-fk="task-${p.id}" placeholder="Agregar tarea y Enter… (pega varias líneas para crear varias)" autocomplete="off">
+      <form data-form="add-task" data-pid="${p.id}" class="field-big">
+        <input name="text" data-fk="task-${p.id}" placeholder="Agregar tarea y pulsar Enter" aria-label="Agregar tarea" autocomplete="off">
       </form>
-      <ul class="tasks">${pend.map((t) => taskRow(p, t)).join('')}</ul>
-      ${pend.length ? '' : '<p class="muted small empty">No hay tareas pendientes.</p>'}
+      <p class="tip">Pega varias líneas para crear varias tareas de golpe.</p>
+      ${pend.length ? `<ul class="tasks sheet">${pend.map((t) => taskRow(p, t)).join('')}</ul>` : '<p class="empty">No hay tareas pendientes.</p>'}
       ${done.length ? `
         <details class="done-list" ${ui.showDone ? 'open' : ''}>
           <summary>Completadas (${done.length})</summary>
-          <ul class="tasks">${done.map((t) => taskRow(p, t)).join('')}</ul>
-          <button class="btn ghost small" data-action="clear-done" data-pid="${p.id}">Limpiar completadas</button>
+          <ul class="tasks sheet">${done.map((t) => taskRow(p, t)).join('')}</ul>
+          <button class="btn soft" data-action="clear-done" data-pid="${p.id}">Limpiar completadas</button>
         </details>` : ''}`;
   }
 
@@ -380,11 +414,11 @@
     return `
       <div class="docs">
         <aside class="doc-list">
-          <button class="btn small" data-action="new-doc" data-pid="${p.id}">+ Nuevo doc</button>
+          <button class="btn color" data-action="new-doc" data-pid="${p.id}">${uiIcon('plus')} Nuevo doc</button>
           <ul>${p.docs.map((d) =>
             `<li><a href="#/p/${p.id}/docs/${d.id}" class="${doc && d.id === doc.id ? 'on' : ''}" data-doc-link="${d.id}">${esc(d.title || 'Sin título')}</a></li>`).join('')}</ul>
         </aside>
-        <div class="doc-main">${doc ? docEditor(p, doc) : '<p class="muted empty">Aún no hay documentación. Crea el primer doc: arquitectura, decisiones, roadmap…</p>'}</div>
+        <div class="doc-main">${doc ? docEditor(p, doc) : '<p class="empty">Aún no hay documentación. Crea el primer doc: arquitectura, decisiones, roadmap…</p>'}</div>
       </div>`;
   }
 
@@ -393,91 +427,107 @@
     const ids = `data-pid="${p.id}" data-did="${d.id}"`;
     return `
       <div class="doc-toolbar">
-        <input class="doc-title" data-doc-field="title" ${ids} value="${esc(d.title)}" placeholder="Título del doc">
-        <div class="seg">${[['edit', 'Editar'], ['split', 'Dividido'], ['view', 'Vista']].map(([k, l]) =>
-          `<button class="${mode === k ? 'on' : ''}" data-action="doc-mode" data-mode="${k}">${l}</button>`).join('')}</div>
-        <button class="icon-btn" title="Borrar doc" data-action="del-doc" ${ids}>🗑</button>
+        <input class="doc-title" data-doc-field="title" ${ids} value="${esc(d.title)}" placeholder="Título del doc" aria-label="Título del doc">
+        <div class="seg" role="group" aria-label="Modo">${[['edit', 'Editar'], ['split', 'Dividido'], ['view', 'Vista']].map(([k, l]) =>
+          `<button class="${mode === k ? 'on' : ''}" aria-pressed="${mode === k}" data-action="doc-mode" data-mode="${k}">${l}</button>`).join('')}</div>
+        <button class="icon-btn" title="Borrar doc" aria-label="Borrar doc" data-action="del-doc" ${ids}>${uiIcon('trash')}</button>
       </div>
       <div class="doc-panes mode-${mode}">
-        ${mode !== 'view' ? `<textarea class="doc-content" data-doc-field="content" ${ids} placeholder="Escribe en Markdown…  # Título, - lista, - [ ] checklist, **negritas**, \`código\`">${esc(d.content)}</textarea>` : ''}
+        ${mode !== 'view' ? `<textarea class="doc-content" data-doc-field="content" ${ids} aria-label="Contenido en Markdown" placeholder="Escribe en Markdown…  # Título, - lista, - [ ] checklist, **negritas**, \`código\`">${esc(d.content)}</textarea>` : ''}
         ${mode !== 'edit' ? `<div class="md" id="md-preview">${md(d.content)}</div>` : ''}
       </div>
-      <p class="small muted" id="doc-saved">Markdown · guardado automático · ${ago(d.updatedAt)}</p>`;
+      <p class="tip" id="doc-saved">Markdown · guardado automático · ${ago(d.updatedAt)}</p>`;
   }
 
   function tabIdeas(p) {
     return `
-      <form data-form="add-idea" data-pid="${p.id}" class="inline-add">
-        <input name="text" data-fk="idea-${p.id}" placeholder="Idea suelta para este proyecto y Enter…" autocomplete="off">
+      <form data-form="add-idea" data-pid="${p.id}" class="field-big">
+        <input name="text" data-fk="idea-${p.id}" placeholder="Idea suelta para este proyecto" aria-label="Agregar idea" autocomplete="off">
       </form>
-      ${p.ideas.length ? `<ul class="inbox">${p.ideas.map((i) => `
+      ${p.ideas.length ? `<ul class="rows sheet">${p.ideas.map((i) => `
         <li>
           <span class="grow">${inlineMd(i.text)}</span>
-          <span class="small muted nowrap">${ago(i.createdAt)}</span>
+          <span class="when">${ago(i.createdAt)}</span>
           <div class="row-actions">
-            <button class="btn ghost small" data-action="idea-to-task" data-pid="${p.id}" data-iid="${i.id}" title="Convertir en tarea">→ Tarea</button>
-            <button class="icon-btn" title="Borrar" data-action="del-idea" data-pid="${p.id}" data-iid="${i.id}">✕</button>
+            <button class="btn soft small" data-action="idea-to-task" data-pid="${p.id}" data-iid="${i.id}">Pasar a tarea</button>
+            <button class="icon-btn" title="Borrar" aria-label="Borrar idea" data-action="del-idea" data-pid="${p.id}" data-iid="${i.id}">${uiIcon('x')}</button>
           </div>
-        </li>`).join('')}</ul>` : '<p class="muted small empty">Sin ideas todavía. Las ideas son cosas "algún día"; cuando estén listas, conviértelas en tarea.</p>'}`;
+        </li>`).join('')}</ul>` : '<p class="empty">Sin ideas todavía. Guarda aquí lo de "algún día" y pásalo a tarea cuando esté listo.</p>'}`;
   }
 
   function tabLinks(p) {
     return `
       <form data-form="add-link" data-pid="${p.id}" class="link-form">
-        <input name="title" placeholder="Título (opcional)" autocomplete="off">
-        <input name="url" data-fk="link-${p.id}" placeholder="https://…" autocomplete="off" required>
-        <button class="btn">Agregar</button>
+        <input name="title" placeholder="Título (opcional)" aria-label="Título del link" autocomplete="off">
+        <input name="url" data-fk="link-${p.id}" placeholder="https://…" aria-label="Dirección del link" autocomplete="off" required>
+        <button class="btn color">Agregar</button>
       </form>
-      ${p.links.length ? `<ul class="links">${p.links.map((l) => `
+      ${p.links.length ? `<ul class="rows sheet links">${p.links.map((l) => `
         <li>
-          <a href="${esc(safeHref(l.url))}" target="_blank" rel="noopener noreferrer">
+          <a class="grow" href="${esc(safeHref(l.url))}" target="_blank" rel="noopener noreferrer">
             <strong>${esc(l.title || l.url)}</strong>
-            <span class="small muted">${esc(l.url)}</span>
+            <span>${esc(l.url)}</span>
           </a>
-          <button class="icon-btn" title="Borrar" data-action="del-link" data-pid="${p.id}" data-lid="${l.id}">✕</button>
-        </li>`).join('')}</ul>` : '<p class="muted small empty">Repo, diseños en Figma, referencias, docs externas…</p>'}`;
+          <button class="icon-btn" title="Borrar" aria-label="Borrar link" data-action="del-link" data-pid="${p.id}" data-lid="${l.id}">${uiIcon('x')}</button>
+        </li>`).join('')}</ul>` : '<p class="empty">Repo, diseños en Figma, referencias, docs externas…</p>'}`;
   }
 
   function viewMissing() {
-    return `<section class="hero"><h1>Proyecto no encontrado</h1><p><a href="#/">← Volver al inicio</a></p></section>`;
+    return `<section class="hero"><h1>Proyecto no encontrado</h1><p><a href="#/" class="more">${uiIcon('arrow-left')} Volver al inicio</a></p></section>`;
   }
 
   function viewModal() {
     const m = ui.modal;
     if (!m) return '';
+    const cancel = '<button type="button" class="btn soft" data-fk="modal-cancel" data-action="close-modal">Cancelar</button>';
+    const shell = (title, body, style = '') => `
+      <div class="modal-back">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt" style="${style}"><h2 id="mt">${title}</h2>${body}</div>
+      </div>`;
     if (m.type === 'swap') {
       const target = getP(m.pid);
       if (!target) return '';
-      return `
-        <div class="modal-back">
-          <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
-            <h3 id="mt">Ya tienes ${MAX_ACTIVE} proyectos activos</h3>
-            <p class="muted">Para darle foco a <strong>${esc(target.emoji)} ${esc(target.name)}</strong>, elige cuál pasa a pausa:</p>
-            <div class="swap-list">${activeProjects().map((a) => `
-              <button class="swap-btn" style="--c:${a.color}" data-action="swap" data-out="${a.id}" data-in="${target.id}">
-                <span class="emoji">${esc(a.emoji)}</span>
-                <span class="grow"><strong>${esc(a.name)}</strong><br><span class="small muted">${progress(a).pct}% · ${ago(a.updatedAt)}</span></span>
-                <span class="small swap-cta">Pausar</span>
-              </button>`).join('')}
-            </div>
-            <div class="modal-actions"><button class="btn ghost" data-action="close-modal">Cancelar</button></div>
-          </div>
-        </div>`;
+      return shell(`Ya tienes ${MAX_ACTIVE} proyectos activos`, `
+        <p>Para darle foco a <strong>${esc(target.name)}</strong>, elige cuál pasa a pausa.</p>
+        <div class="swap-list">${activeProjects().map((a) => `
+          <button class="swap-btn" style="--c:${a.color}" data-action="swap" data-out="${a.id}" data-in="${target.id}">
+            ${pIcon(a)}
+            <span class="grow"><strong>${esc(a.name)}</strong><br>${progress(a).pct}%, ${ago(a.updatedAt)}</span>
+            <span class="swap-cta">Pausar</span>
+          </button>`).join('')}
+        </div>
+        <div class="modal-actions">${cancel}</div>`);
     }
     if (m.type === 'new') {
-      return `
-        <div class="modal-back">
-          <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
-            <h3 id="mt">Nuevo proyecto${m.status === 'activo' ? ' activo' : ''}</h3>
-            <form data-form="modal-new-project" data-status="${m.status}">
-              <input name="name" data-fk="modal-new" placeholder="Nombre del proyecto" autocomplete="off" required>
-              <div class="modal-actions">
-                <button type="button" class="btn ghost" data-action="close-modal">Cancelar</button>
-                <button class="btn">Crear</button>
-              </div>
-            </form>
-          </div>
-        </div>`;
+      return shell(`Nuevo proyecto${m.status === 'activo' ? ' activo' : ''}`, `
+        <form data-form="modal-new-project" data-status="${m.status}">
+          <input name="name" data-fk="modal-new" placeholder="Nombre del proyecto" aria-label="Nombre del proyecto" autocomplete="off" required>
+          <div class="modal-actions">${cancel}<button class="btn color">Crear</button></div>
+        </form>`);
+    }
+    if (m.type === 'icon') {
+      const p = getP(m.pid);
+      if (!p) return '';
+      const cur = iconName(p);
+      return shell('Elige un icono', `
+        <div class="icon-grid">${PROJECT_ICONS.map(([n, l]) =>
+          `<button class="${n === cur ? 'on' : ''}" aria-pressed="${n === cur}" ${n === cur ? 'data-fk="modal-icon"' : ''} data-action="set-icon" data-pid="${p.id}" data-icon="${n}" title="${l}" aria-label="${l}">${svg(n)}</button>`).join('')}</div>
+        <div class="modal-actions">${cancel}</div>`, `--c:${p.color}`);
+    }
+    if (m.type === 'confirm') {
+      return shell(esc(m.title), `
+        <p>${esc(m.text)}</p>
+        <div class="modal-actions">${cancel}<button class="btn danger" data-action="confirm-yes">${esc(m.cta)}</button></div>`);
+    }
+    if (m.type === 'connect') {
+      const c = apiCfg();
+      return shell('Conectar con Depredador', `
+        <p>El token se guarda solo en este navegador, nunca en el repositorio.</p>
+        <form data-form="connect">
+          <label>URL de la API<input name="base" type="url" data-fk="modal-base" value="${esc(c.base || 'https://proyectos.depredador.app')}" autocomplete="off" required></label>
+          <label>Token de escritura<input name="token" type="password" value="${esc(c.token || '')}" autocomplete="off" required></label>
+          <div class="modal-actions">${apiOn() ? '<button type="button" class="btn danger" data-action="disconnect">Desconectar</button>' : ''}${cancel}<button class="btn color">Conectar</button></div>
+        </form>`);
     }
     return '';
   }
@@ -492,13 +542,17 @@
     else html = viewHome();
     $app.innerHTML = html + viewModal();
 
-    document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === r.view));
+    document.querySelectorAll('[data-nav]').forEach((a) => {
+      const on = a.dataset.nav === r.view;
+      a.classList.toggle('on', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
     const n = activeProjects().length;
     const pill = document.getElementById('focus-pill');
-    pill.textContent = `Foco ${n}/${MAX_ACTIVE}`;
+    pill.textContent = `Foco ${n} de ${MAX_ACTIVE}`;
     pill.classList.toggle('full', n >= MAX_ACTIVE);
     const p = r.view === 'project' && getP(r.id);
-    document.title = p ? `${p.emoji} ${p.name} · Cerebro` : 'Cerebro · Foco de proyectos';
+    document.title = p ? `${p.name} · Cerebro` : 'Cerebro · Foco de proyectos';
 
     const target = (ui.modal && $app.querySelector('.modal [data-fk]')) || (fk && $app.querySelector(`[data-fk="${CSS.escape(fk)}"]`));
     if (target) { target.focus(); if (target.select && fk && fk.startsWith('edit-')) target.select(); }
@@ -514,14 +568,14 @@
       ui.modal = { type: 'swap', pid }; render(); return;
     }
     p.status = s; commit(p);
-    toast(s === 'activo' ? `🎯 ${p.name} ahora está en foco` : `${p.name} → ${STATUS[s].label}`);
+    toast(s === 'activo' ? `${p.name} ahora está en foco` : `${p.name}: ${STATUS[s].label}`);
   }
 
   function createProject(name, status) {
     name = name.trim(); if (!name) return null;
     const t = now();
     const p = {
-      id: uid(), name, emoji: '💡', color: COLORS[state.projects.length % COLORS.length],
+      id: uid(), name, emoji: 'lightbulb', color: COLORS[state.projects.length % COLORS.length],
       description: '', status: 'idea', createdAt: t, updatedAt: t, tasks: [], docs: [], ideas: [], links: [],
     };
     state.projects.push(p);
@@ -541,9 +595,11 @@
       case 'add-idea': lines.forEach((text) => p.ideas.unshift({ id: uid(), text, createdAt: t })); commit(p); break;
       default: return false;
     }
-    if (lines.length > 1) toast(`✓ ${lines.length} elementos agregados`);
+    if (lines.length > 1) toast(`${lines.length} elementos agregados`);
     return true;
   }
+
+  function ask(title, text, cta, run) { ui.modal = { type: 'confirm', title, text, cta, run }; render(); }
 
   document.addEventListener('click', (e) => {
     if (e.target.classList.contains('modal-back')) { ui.modal = null; render(); return; }
@@ -560,15 +616,20 @@
         const out = getP(d.out), inn = getP(d.in);
         out.status = 'pausa'; inn.status = 'activo'; touch(out); touch(inn);
         ui.modal = null; commit();
-        toast(`⏸ ${out.name} en pausa · 🎯 ${inn.name} en foco`);
+        toast(`${out.name} en pausa, ${inn.name} en foco`);
         break;
       }
       case 'close-modal': ui.modal = null; render(); break;
+      case 'confirm-yes': { const { run } = ui.modal; ui.modal = null; render(); run(); break; }
+      case 'connect': ui.modal = { type: 'connect' }; render(); break;
+      case 'disconnect': ui.modal = null; render(); apiDisconnect(); break;
+      case 'pick-icon': ui.modal = { type: 'icon', pid: d.pid }; render(); break;
+      case 'set-icon': p.emoji = d.icon; ui.modal = null; commit(p); break;
       case 'new-project': ui.modal = { type: 'new', status: d.status || 'idea' }; render(); break;
       case 'del-project':
-        if (confirm(`¿Eliminar "${p.name}" con todas sus tareas, docs, ideas y links? No se puede deshacer.`)) {
-          state.projects = state.projects.filter((x) => x !== p); save(); location.hash = '#/'; toast('Proyecto eliminado');
-        }
+        ask(`¿Eliminar "${p.name}"?`, 'Se borrarán todas sus tareas, docs, ideas y links. No se puede deshacer.', 'Eliminar', () => {
+          state.projects = state.projects.filter((x) => x.id !== d.pid); save(); location.hash = '#/'; toast('Proyecto eliminado');
+        });
         break;
       case 'toggle-task': task.done = !task.done; commit(p); break;
       case 'edit-task': if (e.target.closest('a')) return; ui.editingTask = d.tid; render(`edit-${d.tid}`); break;
@@ -589,9 +650,12 @@
       }
       case 'del-doc': {
         const doc = p.docs.find((x) => x.id === d.did);
-        if (confirm(`¿Eliminar el doc "${doc.title || 'Sin título'}"?`)) {
-          p.docs = p.docs.filter((x) => x !== doc); touch(p); save(); location.hash = `#/p/${p.id}/docs`; render();
-        }
+        ask(`¿Eliminar el doc "${doc.title || 'Sin título'}"?`, 'No se puede deshacer.', 'Eliminar', () => {
+          // Se vuelve a buscar: una sincronización pudo reemplazar el objeto mientras tanto
+          const cur = getP(d.pid);
+          if (!cur) return;
+          cur.docs = cur.docs.filter((x) => x.id !== d.did); touch(cur); save(); location.hash = `#/p/${cur.id}/docs`; render();
+        });
         break;
       }
       case 'doc-mode': ui.docMode = d.mode; render(); break;
@@ -599,7 +663,7 @@
         const idea = p.ideas.find((x) => x.id === d.iid);
         p.ideas = p.ideas.filter((x) => x !== idea);
         p.tasks.push({ id: uid(), text: idea.text, done: false, createdAt: now() });
-        commit(p); toast('✓ Idea convertida en tarea'); break;
+        commit(p); toast('Idea convertida en tarea'); break;
       }
       case 'del-idea': p.ideas = p.ideas.filter((x) => x.id !== d.iid); commit(p); break;
       case 'del-link': p.links = p.links.filter((x) => x.id !== d.lid); commit(p); break;
@@ -608,7 +672,7 @@
         const item = state.inbox.find((x) => x.id === d.iid);
         const np = createProject(item.text, 'idea');
         state.inbox = state.inbox.filter((x) => x !== item); save();
-        location.hash = `#/p/${np.id}`; toast('🚀 Proyecto creado como Idea');
+        location.hash = `#/p/${np.id}`; toast('Proyecto creado como Idea');
         break;
       }
       case 'export': exportData(); break;
@@ -649,8 +713,14 @@
       case 'modal-new-project': {
         const np = createProject(String(fd.get('name') || ''), form.dataset.status);
         ui.modal = null;
-        if (np) { location.hash = `#/p/${np.id}`; if (np.status === 'activo') toast(`🎯 ${np.name} en foco`); }
+        if (np) { location.hash = `#/p/${np.id}`; if (np.status === 'activo') toast(`${np.name} en foco`); }
         else render();
+        break;
+      }
+      case 'connect': {
+        const base = String(fd.get('base') || '').trim(), token = String(fd.get('token') || '').trim();
+        ui.modal = null; render();
+        if (base && token) apiConnect(base, token);
         break;
       }
     }
@@ -663,7 +733,7 @@
       const item = state.inbox.find((x) => x.id === el.dataset.iid);
       state.inbox = state.inbox.filter((x) => x !== item);
       p.ideas.unshift({ id: uid(), text: item.text, createdAt: item.createdAt });
-      commit(p); toast(`→ Movida a ideas de ${p.name}`);
+      commit(p); toast(`Movida a ideas de ${p.name}`);
     }
     if (el.id === 'import-file' && el.files[0]) importData(el.files[0]);
   });
@@ -674,7 +744,7 @@
     if (el.dataset.field) {
       const p = getP(el.dataset.pid);
       p[el.dataset.field] = el.value; touch(p); save();
-      if (el.dataset.field !== 'description') document.title = `${p.emoji} ${p.name} · Cerebro`;
+      if (el.dataset.field === 'name') document.title = `${p.name} · Cerebro`;
     } else if (el.dataset.docField) {
       const p = getP(el.dataset.pid);
       const doc = p.docs.find((x) => x.id === el.dataset.did);
@@ -728,8 +798,8 @@
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
     if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
-      if (route().view !== 'home') location.hash = '#/';
-      setTimeout(() => document.querySelector('[data-fk="inbox"]')?.focus(), 0);
+      if (route().view !== 'home') { ui.nextFocus = 'inbox'; location.hash = '#/'; }
+      else document.querySelector('[data-fk="inbox"]')?.focus();
     }
   });
 
@@ -741,7 +811,7 @@
     a.download = `cerebro-respaldo-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    toast('⤓ Respaldo exportado');
+    toast('Respaldo exportado');
   }
 
   function importData(file) {
@@ -750,9 +820,10 @@
       try {
         const d = JSON.parse(reader.result);
         if (!d || !Array.isArray(d.projects)) throw new Error('El archivo no parece un respaldo de Cerebro');
-        if (!confirm(`Importar ${d.projects.length} proyecto(s) reemplazará tus datos actuales. ¿Continuar?`)) return;
-        state = normalize(d); save(); location.hash = '#/'; render(); toast('⤒ Respaldo importado');
-      } catch (err) { alert('No se pudo importar: ' + err.message); }
+        ask('¿Importar este respaldo?', `Tiene ${d.projects.length} proyecto(s) y reemplazará tus datos actuales.`, 'Reemplazar', () => {
+          state = normalize(d); save(); location.hash = '#/'; render(); toast('Respaldo importado');
+        });
+      } catch (err) { toast('No se pudo importar: ' + err.message); }
       finally { document.getElementById('import-file').value = ''; }
     };
     reader.readAsText(file);
@@ -762,7 +833,7 @@
   // Depredador es la fuente de verdad de los proyectos. Lo que la API no
   // conoce (emoji, color, ideas, links extra, docs extra, inbox) se guarda
   // local en este navegador y se mezcla por id al sincronizar.
-  // El token nunca va en el código: se pega una vez con el botón ⚙.
+  // El token nunca va en el código: se pega una vez con el botón Depredador.
   const API_KEY = 'cerebro.api.v1';
   const EXTRAS_KEY = 'cerebro.extras.v1';
   const SYNCED_KEY = 'cerebro.synced.v1';
@@ -815,7 +886,7 @@
     return {
       id: a.id,
       name: a.name,
-      emoji: ex.emoji || (local && local.emoji) || '📦',
+      emoji: ex.emoji || (local && local.emoji) || 'package',
       color: ex.color || (local && local.color) || COLORS[i % COLORS.length],
       description: a.description || '',
       status: a.status === 'en_curso' ? (a.focus ? 'activo' : 'pausa') : a.status,
@@ -845,9 +916,10 @@
     try { localStorage.setItem(EXTRAS_KEY, JSON.stringify(all)); } catch (e) { /* sin espacio */ }
   }
 
-  function setSyncPill(txt, title) {
-    const el = document.getElementById('sync-pill');
-    if (el) { el.textContent = txt; el.title = title || ''; }
+  // kind: off | busy | ok | error
+  function setSyncPill(kind, title) {
+    const el = document.getElementById('sync-btn');
+    if (el) { el.dataset.sync = kind; el.title = title; el.setAttribute('aria-label', `Depredador: ${title}`); }
   }
 
   async function apiPull() {
@@ -882,7 +954,7 @@
 
   async function apiPush() {
     if (!apiOn() || syncing) return;
-    syncing = true; setSyncPill('⟳', 'Sincronizando con Depredador…');
+    syncing = true; setSyncPill('busy', 'Sincronizando con Depredador…');
     try {
       saveExtras();
       const synced = syncedAll();
@@ -911,11 +983,11 @@
       }
       localStorage.setItem(SYNCED_KEY, JSON.stringify(synced));
       suppressSync = true; save(); suppressSync = false;
-      setSyncPill('✓', 'Sincronizado con Depredador');
+      setSyncPill('ok', 'Sincronizado con Depredador');
     } catch (e) {
       console.error(e);
-      setSyncPill('⚠️', 'No se pudo sincronizar: ' + e.message);
-      toast('⚠️ Depredador: ' + e.message);
+      setSyncPill('error', 'No se pudo sincronizar: ' + e.message);
+      toast('Depredador: ' + e.message);
     } finally { syncing = false; }
   }
 
@@ -925,52 +997,58 @@
     syncTimer = setTimeout(apiPush, 800);
   }
 
-  async function apiConnect() {
-    const c = apiCfg();
-    const base = prompt('URL de la API en Depredador:', c.base || 'https://proyectos.depredador.app');
-    if (base === null) return;
-    const token = prompt('Token de escritura (se guarda solo en este navegador, nunca en el repo).\nDéjalo vacío para desconectar:', c.token || '');
-    if (token === null) return;
-    if (!token.trim()) {
-      localStorage.removeItem(API_KEY);
-      setSyncPill('○', 'Sin conexión a Depredador');
-      toast('Desconectado de Depredador, sigues en modo local');
-      return;
-    }
-    localStorage.setItem(API_KEY, JSON.stringify({ base: base.trim(), token: token.trim() }));
-    setSyncPill('⟳', 'Conectando…');
+  function apiDisconnect() {
+    localStorage.removeItem(API_KEY);
+    setSyncPill('off', 'Sin conexión');
+    toast('Desconectado de Depredador, sigues en modo local');
+  }
+
+  async function apiConnect(base, token) {
+    localStorage.setItem(API_KEY, JSON.stringify({ base, token }));
+    setSyncPill('busy', 'Conectando…');
     try {
       await apiPull();
       await apiPush();
-      toast('✓ Conectado a Depredador: ' + state.projects.length + ' proyectos');
+      toast('Conectado a Depredador: ' + state.projects.length + ' proyectos');
     } catch (e) {
-      setSyncPill('⚠️', 'Error: ' + e.message);
-      toast('⚠️ No se pudo conectar: ' + e.message);
+      setSyncPill('error', 'Error: ' + e.message);
+      toast('No se pudo conectar: ' + e.message);
     }
   }
 
   function apiBoot() {
     const right = document.querySelector('.topbar-right');
     if (right && !document.getElementById('sync-btn')) {
-      const pill = document.createElement('span');
-      pill.id = 'sync-pill'; pill.className = 'focus-pill';
-      pill.textContent = apiOn() ? '⟳' : '○';
-      pill.title = apiOn() ? 'Conectado a Depredador' : 'Sin conexión a Depredador';
       const btn = document.createElement('button');
-      btn.id = 'sync-btn'; btn.className = 'icon-btn';
-      btn.title = 'Conexión a Depredador (API de proyectos)';
-      btn.textContent = '⚙';
-      btn.addEventListener('click', apiConnect);
-      right.prepend(pill, btn);
+      btn.id = 'sync-btn'; btn.className = 'sync-btn'; btn.dataset.action = 'connect';
+      btn.innerHTML = '<i></i><span>Depredador</span>';
+      right.prepend(btn);
+      if (apiOn()) setSyncPill('busy', 'Conectando…'); else setSyncPill('off', 'Sin conexión');
     }
     if (apiOn()) {
       apiPull()
-        .then(() => { setSyncPill('✓', 'Sincronizado con Depredador'); return apiPush(); })
-        .catch((e) => { setSyncPill('⚠️', 'Sin conexión: ' + e.message); toast('⚠️ Depredador no respondió, modo local'); });
+        .then(() => { setSyncPill('ok', 'Sincronizado con Depredador'); return apiPush(); })
+        .catch((e) => { setSyncPill('error', 'Sin conexión: ' + e.message); toast('Depredador no respondió, modo local'); });
     }
   }
   // ---------- Boot ----------
-  window.addEventListener('hashchange', () => { ui.editingTask = null; ui.modal = null; render(); window.scrollTo(0, 0); });
+  document.querySelectorAll('[data-icon-name]').forEach((b) => { b.innerHTML = uiIcon(b.dataset.iconName); });
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const screenOf = (r) => r.view + (r.id || '');
+  let screen = screenOf(route());
+  window.addEventListener('hashchange', () => {
+    ui.editingTask = null; ui.modal = null;
+    const next = screenOf(route()), changed = next !== screen;
+    screen = next;
+    const go = () => {
+      render(ui.nextFocus); ui.nextFocus = null;
+      if (changed) window.scrollTo(0, 0);
+    };
+    // Solo se anima al cambiar de pantalla, no entre pestañas del mismo proyecto
+    if (changed && document.startViewTransition && !calm.matches && !document.hidden) {
+      document.startViewTransition(go).ready.catch(() => {});
+    } else go();
+  });
   window.addEventListener('storage', (e) => {
     if (e.key !== KEY) return;
     if (document.activeElement?.matches('textarea, input[data-field], input[data-doc-field]')) return;
